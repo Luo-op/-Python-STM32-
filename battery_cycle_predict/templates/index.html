@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电池健康预测平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+    <style>
+        .transition-custom { transition: all 0.3s ease; }
+        .button-disabled {
+            background-color: #C9CDD4 !important;
+            cursor: not-allowed !important;
+            opacity: 0.7 !important;
+        }
+        .chart-container {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans flex flex-col min-h-screen">
+    <header class="bg-white shadow-sm py-4">
+        <div class="container mx-auto px-4 flex items-center">
+            <i class="fa fa-battery-three-quarters text-blue-600 text-2xl mr-3"></i>
+            <h1 class="text-xl font-bold text-gray-800">电池健康预测平台</h1>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8 flex-grow">
+        <!-- 新增提示信息 -->
+        <div class="max-w-2xl mx-auto bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
+            <div class="flex">
+                <div class="flex-shrink-0">
+                    <i class="fa fa-exclamation-triangle text-yellow-500"></i>
+                </div>
+                <div class="ml-3">
+                    <p class="text-sm text-yellow-700">
+                        注意：上传文件必须包含capacity，CCCT,CVCT列
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 上传区域 -->
+        <div class="max-w-2xl mx-auto bg-white rounded-xl shadow-md p-6 mb-8">
+            <h2 class="text-lg font-semibold mb-4">上传测试数据文件</h2>
+            <p class="text-sm text-gray-500 mb-4">
+                上传包含"capacity"列的CSV/Excel文件（索引为循环次数），系统将基于本地训练数据预测电池健康
+            </p>
+
+            <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-500 transition-custom">
+                <i class="fa fa-file-excel text-3xl text-gray-400 mb-3"></i>
+                <h3 class="text-base font-medium mb-2">拖放文件至此处</h3>
+                <label class="bg-blue-50 text-blue-600 px-4 py-2 rounded-lg inline-block cursor-pointer hover:bg-blue-100 transition-custom">
+                    选择文件 <input type="file" id="fileInput" class="hidden" accept=".csv,.xlsx,.xls">
+                </label>
+                <p id="fileName" class="text-xs text-gray-400 mt-3">未选择文件</p>
+            </div>
+
+            <button id="predictBtn" class="w-full mt-6 bg-gray-300 text-white py-2 rounded-lg font-medium button-disabled">
+                <i class="fa fa-play mr-2"></i> 开始预测
+            </button>
+        </div>
+
+        <!-- 结果展示区域 -->
+        <div id="resultArea" class="max-w-4xl mx-auto hidden">
+            <!-- 核心指标 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 justify-items-center">
+                <div class="bg-white p-4 rounded-lg text-center shadow-sm metric-card w-full max-w-xs">
+                    <p class="text-sm text-gray-500">最后一次循环后的电池健康度（以第一次循环为100%健康度）</p>
+                    <p id="healthValue" class="text-2xl font-bold text-blue-600">--</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg text-center shadow-sm metric-card w-full max-w-xs">
+                    <p class="text-sm text-gray-500">预计120次循环后剩余电池健康度</p>
+                    <p id="futureHealthValue" class="text-2xl font-bold text-blue-600">--</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg text-center shadow-sm metric-card w-full max-w-xs">
+                    <p class="text-sm text-gray-500">决定系数 (R²)</p>
+                    <p id="r2Value" class="text-2xl font-bold text-blue-600">--</p>
+                </div>
+            </div>
+
+            <!-- 图表 -->
+            <div class="chart-container bg-white">
+                <h3 class="font-medium mb-3">测试集容量预测对比</h3>
+                <img id="testChart" src="" alt="测试集预测结果" class="w-full">
+            </div>
+            <div class="chart-container bg-white">
+                <h3 class="font-medium mb-3">未来120次循环容量预测</h3>
+                <img id="futureChart" src="" alt="未来预测结果" class="w-full">
+            </div>
+        </div>
+
+        <!-- 无结果提示 -->
+        <div id="noResult" class="max-w-4xl mx-auto text-center py-12 bg-white rounded-xl shadow-sm">
+            <i class="fa fa-file-alt text-4xl text-gray-300 mb-4"></i>
+            <p class="text-gray-500">请上传测试文件并点击"开始预测"</p>
+        </div>
+    </main>
+
+    <!-- 新增版权信息 -->
+    <footer class="bg-white border-t mt-12 py-6">
+        <div class="container mx-auto px-4 text-center text-gray-600">
+            <p>© 锂电池剩余使用寿命预测版权所有</p>
+            <p class="mt-1">联系方式：18768019407</p>
+        </div>
+    </footer>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const predictBtn = document.getElementById('predictBtn');
+        const fileName = document.getElementById('fileName');
+        const resultArea = document.getElementById('resultArea');
+        const noResult = document.getElementById('noResult');
+
+        // 监听文件选择
+        fileInput.addEventListener('change', function() {
+            if (this.files.length > 0) {
+                fileName.textContent = this.files[0].name;
+                // 启用预测按钮
+                predictBtn.classList.remove('bg-gray-300', 'button-disabled');
+                predictBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+            } else {
+                fileName.textContent = '未选择文件';
+                predictBtn.classList.add('button-disabled');
+            }
+        });
+
+        // 预测按钮点击事件
+        predictBtn.addEventListener('click', async function() {
+            if (!fileInput.files.length) return;
+
+            this.innerHTML = '<i class="fa fa-spinner fa-spin mr-2"></i> 预测中...';
+            this.disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append('file', fileInput.files[0]);
+
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    alert(result.error);
+                    return;
+                }
+
+                // 显示结果
+                noResult.classList.add('hidden');
+                resultArea.classList.remove('hidden');
+
+                // 更新指标
+                document.getElementById('healthValue').textContent = result.metrics.current_health + '%';
+                document.getElementById('futureHealthValue').textContent = result.metrics.future_120_health + '%';
+                document.getElementById('r2Value').textContent = result.metrics.r2;
+
+                // 更新图表
+                document.getElementById('testChart').src = `data:image/png;base64,${result.charts[0]}`;
+                document.getElementById('futureChart').src = `data:image/png;base64,${result.charts[1]}`;
+
+            } catch (error) {
+                alert('预测失败: ' + error.message);
+            } finally {
+                this.innerHTML = '<i class="fa fa-play mr-2"></i> 开始预测';
+                this.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

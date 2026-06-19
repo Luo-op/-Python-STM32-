@@ -1,0 +1,9 @@
+网页前端为templates文件夹中的index.html文件。
+Flask后端为主文件夹下的app.py。
+主预测程序为主文件夹下的main.py。
+主文件夹下的data_reconstruction.m程序为对NASA数据集的处理程序。
+NASA_original_battery_data文件夹内容为原始版的NASA公开的循环锂电池数据集。
+train_data文件夹内容为经处理和筛选后的NASA数据集及网络搜集的锂电池循环数据集。
+test_data文件夹内容为本项目的测试数据集。
+battery_model.pkl为程序的训练模型文件。(若更新数据集时需删除此文件并运行main.py以重新训练模型文件)
+在服务器端运行app.py即可使用此项目。
